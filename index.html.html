@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TripSync — Collaborative Travel Planner</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          },
+          boxShadow: {
+            soft: '0 2px 10px -2px rgba(15, 23, 42, 0.04), 0 1px 3px -1px rgba(15, 23, 42, 0.03)',
+            elevated: '0 12px 32px -4px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.04)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    }
+    /* Hide scrollbar for horizontal day tabs while keeping scroll functionality */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Custom subtle scrollbars for drawers & modals */
+    .thin-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    .drawer-enter {
+      animation: slideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.4);
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[120] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- 1. SLEEK TOP NAVIGATION BAR                               -->
+  <!-- ========================================================= -->
+  <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="h-16 flex items-center justify-between gap-3">
+        
+        <!-- Left: Logo + Trip Selector Dropdown -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 to-violet-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <i class="fa-solid fa-paper-plane text-sm"></i>
+          </div>
+          
+          <div class="relative min-w-0">
+            <button id="trip-dropdown-btn" onclick="toggleTripDropdown()" class="flex items-center gap-2 text-left group rounded-xl px-2 py-1 -ml-2 hover:bg-slate-100/80 transition max-w-full">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h1 id="header-trip-name" class="text-sm sm:text-base font-bold text-slate-900 truncate leading-tight">Tokyo & Kyoto Adventure</h1>
+                  <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 group-hover:text-slate-600 transition shrink-0"></i>
+                </div>
+                <div class="flex items-center gap-2 text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate">
+                  <span id="header-trip-dates" class="inline-flex items-center gap-1 font-medium text-slate-600">
+                    <i class="fa-regular fa-calendar text-brand-500"></i> May 12 – May 16, 2027
+                  </span>
+                  <span class="hidden sm:inline text-slate-300">•</span>
+                  <span id="header-trip-destination" class="hidden sm:inline truncate">Tokyo & Kyoto, Japan</span>
+                </div>
+              </div>
+            </button>
+
+            <!-- Dropdown Menu -->
+            <div id="trip-dropdown-menu" class="hidden absolute left-0 mt-2 w-72 bg-white rounded-2xl border border-slate-200 shadow-elevated p-2 z-50 animate-fade-up">
+              <div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Your Trips</div>
+              <div id="trip-dropdown-list" class="space-y-1 max-h-56 overflow-y-auto thin-scroll"></div>
+              <div class="my-1.5 border-t border-slate-100"></div>
+              <button onclick="openNewTripModal()" class="w-full flex items-center gap-2 px-2.5 py-2 text-sm font-semibold text-brand-600 hover:bg-brand-50 rounded-xl transition">
+                <i class="fa-solid fa-plus text-xs"></i> Create New Trip
+              </button>
+              <button onclick="resetDemoData()" class="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-xl transition mt-0.5">
+                <i class="fa-solid fa-rotate-left text-[10px]"></i> Reset Demo Data
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Collaborators + AI Assistant Toggle -->
+        <div class="flex items-center gap-2.5 shrink-0">
+          <!-- Avatar Stack -->
+          <button onclick="openInviteModal()" class="hidden md:flex items-center -space-x-2 hover:opacity-90 transition" title="Manage collaborators">
+            <div id="header-avatars" class="flex -space-x-2"></div>
+          </button>
+
+          <!-- + Invite Button -->
+          <button onclick="openInviteModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition shadow-soft">
+            <i class="fa-solid fa-user-plus text-brand-600 text-xs"></i>
+            <span class="hidden sm:inline">Invite</span>
+          </button>
+
+          <!-- AI Assistant Toggle -->
+          <button onclick="toggleAiDrawer(true)" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-brand-600 to-violet-600 rounded-xl hover:from-brand-700 hover:to-violet-700 transition shadow-sm">
+            <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+            <span>AI Assistant</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- 2. HORIZONTAL DAY-PILL BAR                                -->
+  <!-- ========================================================= -->
+  <div class="bg-white border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="flex items-center justify-between gap-3 py-2.5">
+        <nav id="day-pills-bar" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 flex-1">
+          <!-- Populated by JS -->
+        </nav>
+        <button onclick="openBookingModal()" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200/70 rounded-xl transition">
+          <i class="fa-solid fa-plus text-xs"></i>
+          <span class="hidden sm:inline">Add to Day</span>
+          <span class="sm:hidden">Add</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. MAIN WORKSPACE & TIMELINE                              -->
+  <!-- ========================================================= -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    
+    <!-- Daily Summary Strip + Category Filter Pills -->
+    <section class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <span id="summary-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-brand-50 text-brand-700 border border-brand-100">Day 1</span>
+          <span id="summary-date" class="text-xs sm:text-sm font-medium text-slate-500">Wednesday, May 12, 2027</span>
+        </div>
+        <h2 id="summary-title" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Arrival & Shinjuku Evening</h2>
+        <p id="summary-meta" class="text-xs sm:text-sm text-slate-500 mt-1 flex items-center gap-3">
+          <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-location-dot text-slate-400"></i> <span id="summary-city">Tokyo</span></span>
+          <span class="text-slate-300">•</span>
+          <span id="summary-count">3 bookings scheduled</span>
+        </p>
+      </div>
+
+      <!-- Quick Filter Pills -->
+      <div id="filter-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- Timeline Content Area -->
+    <div id="timeline-wrapper" class="space-y-8">
+      <!-- Populated by JS (Single Day or All Days Overview) -->
+    </div>
+
+  </main>
+
+  <!-- Floating Quick AI Button (Mobile convenience) -->
+  <button onclick="toggleAiDrawer(true)" class="fixed bottom-5 left-5 sm:hidden z-30 w-12 h-12 rounded-full bg-gradient-to-br from-brand-600 to-violet-600 text-white shadow-elevated flex items-center justify-center">
+    <i class="fa-solid fa-wand-magic-sparkles"></i>
+  </button>
+
+  <!-- ========================================================= -->
+  <!-- 4. SLIDE-OVER AI EVENT ASSISTANT DRAWER                   -->
+  <!-- ========================================================= -->
+  <div id="ai-drawer-backdrop" onclick="toggleAiDrawer(false)" class="fixed inset-0 z-50 hidden modal-backdrop transition-opacity"></div>
+  <aside id="ai-drawer" class="fixed top-0 right-0 bottom-0 w-full max-w-md bg-white z-[60] hidden flex-col shadow-elevated border-l border-slate-200 drawer-enter">
+    
+    <!-- Drawer Header -->
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50 to-white">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 to-violet-600 text-white flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">AI Event Assistant</h3>
+          <p id="ai-context-label" class="text-xs text-slate-500">Finding ideas for Day 1 · Tokyo</p>
+        </div>
+      </div>
+      <button onclick="toggleAiDrawer(false)" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition">
+        <i class="fa-solid fa-xmark text-base"></i>
+      </button>
+    </div>
+
+    <!-- Search & Suggestion Chips -->
+    <div class="p-5 border-b border-slate-100 space-y-3 bg-slate-50/50">
+      <form onsubmit="handleAiFormSubmit(event)" class="flex gap-2">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input
+            type="text"
+            id="ai-query-input"
+            placeholder="Ask for markets, jazz bars, tours..."
+            class="w-full pl-8 pr-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition shadow-soft"
+          />
+        </div>
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition shrink-0 shadow-sm">
+          Go
+        </button>
+      </form>
+
+      <!-- One-click Suggestion Chips -->
+      <div class="flex flex-wrap gap-1.5">
+        <button onclick="runAiEventSearch('Food & Markets')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:border-brand-400 hover:text-brand-700 hover:bg-brand-50/50 transition">
+          🍜 Food & Markets
+        </button>
+        <button onclick="runAiEventSearch('Live Music & Nightlife')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:border-brand-400 hover:text-brand-700 hover:bg-brand-50/50 transition">
+          🎶 Live Music & Nightlife
+        </button>
+        <button onclick="runAiEventSearch('Hidden Gems')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:border-brand-400 hover:text-brand-700 hover:bg-brand-50/50 transition">
+          ✨ Hidden Gems
+        </button>
+        <button onclick="runAiEventSearch('Rainy Day Ideas')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:border-brand-400 hover:text-brand-700 hover:bg-brand-50/50 transition">
+          ☔ Rainy Day Ideas
+        </button>
+      </div>
+    </div>
+
+    <!-- AI Suggestions List -->
+    <div id="ai-results-container" class="flex-1 overflow-y-auto thin-scroll p-5 space-y-3">
+      <div class="text-center py-10 px-4">
+        <div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3">
+          <i class="fa-regular fa-compass text-2xl"></i>
+        </div>
+        <h4 class="text-sm font-bold text-slate-800">Discover local events for this day</h4>
+        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed max-w-xs mx-auto">Tap a suggestion chip above or describe what your group is in the mood for. Add any idea straight to your timeline in one click.</p>
+        <button onclick="runAiEventSearch('Best local highlights & experiences')" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl transition shadow-sm">
+          <i class="fa-solid fa-sparkles"></i> Surprise Me
+        </button>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ========================================================= -->
+  <!-- 5. EFFORTLESS 'ADD / EDIT BOOKING' MODAL                  -->
+  <!-- ========================================================= -->
+  <div id="booking-modal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-elevated w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden animate-fade-up border border-slate-200">
+      
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="booking-modal-title" class="text-lg font-bold text-slate-900">Add to Itinerary</h3>
+          <p id="booking-modal-subtitle" class="text-xs text-slate-500">Adding to Day 1 · May 12</p>
+        </div>
+        <button onclick="closeBookingModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Visual Type Selector Cards -->
+      <div class="px-6 pt-5 pb-3 bg-slate-50/70 border-b border-slate-100 space-y-3">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="booking-type-cards">
+          <button type="button" onclick="selectBookingType('flight')" data-type="flight" class="type-card flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 transition">
+            <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center"><i class="fa-solid fa-plane-departure text-sm"></i></div>
+            <span class="text-xs font-semibold">Flight</span>
+          </button>
+          <button type="button" onclick="selectBookingType('accommodation')" data-type="accommodation" class="type-card flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 transition">
+            <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-bed text-sm"></i></div>
+            <span class="text-xs font-semibold">Stay</span>
+          </button>
+          <button type="button" onclick="selectBookingType('car')" data-type="car" class="type-card flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 transition">
+            <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-car text-sm"></i></div>
+            <span class="text-xs font-semibold">Car Rental</span>
+          </button>
+          <button type="button" onclick="selectBookingType('activity')" data-type="activity" class="type-card flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 transition">
+            <div class="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-ticket text-sm"></i></div>
+            <span class="text-xs font-semibold">Activity</span>
+          </button>
+        </div>
+
+        <!-- Future-Forward UX: Paste Confirmation Email Toggle -->
+        <div>
+          <button type="button" onclick="togglePasteHelper()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 hover:text-brand-700 transition">
+            <i class="fa-regular fa-clipboard"></i>
+            <span>Paste booking details / confirmation email</span>
+            <i id="paste-chevron" class="fa-solid fa-chevron-down text-[10px] transition-transform"></i>
+          </button>
+          <div id="paste-helper-box" class="hidden mt-2.5 p-3 rounded-xl bg-white border border-brand-200/80 space-y-2 animate-fade-up">
+            <textarea id="paste-raw-text" rows="2" placeholder="Paste any confirmation email snippet here (e.g. 'Delta DL123 confirmation #XYZ789 departing 10:30 AM')..." class="w-full text-xs p-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="loadSamplePaste()" class="text-[11px] font-medium text-slate-500 hover:text-slate-700 underline">Try sample email</button>
+              <button type="button" onclick="autoFillFromPaste()" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">Auto-fill fields</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Form Body -->
+      <form id="booking-form" onsubmit="saveBooking(event)" class="p-6 overflow-y-auto thin-scroll flex-1 space-y-4">
+        <input type="hidden" id="edit-item-id" value="" />
+        <input type="hidden" id="edit-day-index" value="" />
+        <input type="hidden" id="booking-type-input" value="activity" />
+
+        <!-- Day Picker (in case user is on 'All Days' overview) -->
+        <div id="booking-day-picker-wrap">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Assign to Day</label>
+          <select id="booking-day-select" class="w-full text-sm px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+        </div>
+
+        <div id="booking-fields-container" class="space-y-4"></div>
+
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeBookingModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 rounded-xl hover:bg-brand-700 transition shadow-sm">Save Booking</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 6. INVITE COLLABORATORS MODAL                             -->
+  <!-- ========================================================= -->
+  <div id="invite-modal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-elevated w-full max-w-md overflow-hidden animate-fade-up border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Invite Collaborators</h3>
+          <p class="text-xs text-slate-500">Plan together in real time</p>
+        </div>
+        <button onclick="closeInviteModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-5">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Shareable Invite Link</label>
+          <div class="flex gap-2">
+            <input type="text" id="share-link-input" readonly class="flex-1 text-sm px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-600 focus:outline-none" />
+            <button onclick="copyShareLink()" class="px-3.5 py-2 text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-xl transition shrink-0">
+              <i class="fa-regular fa-copy mr-1"></i> Copy
+            </button>
+          </div>
+        </div>
+
+        <form onsubmit="addCollaborator(event)" class="space-y-2">
+          <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Add Travel Buddy</label>
+          <div class="flex gap-2">
+            <input type="text" id="new-collab-name" required placeholder="Name or email (e.g. Sarah Kim)" class="flex-1 text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl transition shrink-0">Send</button>
+          </div>
+        </form>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Trip Members</label>
+          <div id="invite-collab-list" class="space-y-2 max-h-48 overflow-y-auto thin-scroll pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 7. CREATE NEW TRIP MODAL                                  -->
+  <!-- ========================================================= -->
+  <div id="new-trip-modal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-elevated w-full max-w-md overflow-hidden animate-fade-up border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">Create a New Trip</h3>
+        <button onclick="closeNewTripModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form onsubmit="createNewTrip(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Trip Name *</label>
+          <input type="text" id="new-trip-name" required placeholder="e.g. Amalfi Coast Summer" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Destination *</label>
+          <input type="text" id="new-trip-dest" required placeholder="e.g. Positano & Capri, Italy" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Start Date</label>
+            <input type="date" id="new-trip-start" required value="2027-07-05" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Days</label>
+            <input type="number" id="new-trip-days" required min="1" max="14" value="4" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl transition shadow-sm">
+          Create Trip Workspace
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION LOGIC & PERSISTENCE                           -->
+  <!-- ========================================================= -->
+  <script>
+    const STORAGE_KEY = "tripsync_v2_state";
+    const apiKey = ""; // Automatically injected in runtime
+
+    const avatarColors = [
+      "bg-brand-600", "bg-emerald-600", "bg-rose-500", "bg-amber-500", "bg-sky-600", "bg-violet-600"
+    ];
+
+    // Default rich sample data
+    function getDefaultState() {
+      return {
+        activeTripId: "trip-1",
+        activeDayIndex: 0, // -1 means "All Days" overview
+        activeFilter: "all", // all | flight | accommodation | car | activity
+        trips: [
+          {
+            id: "trip-1",
+            name: "Tokyo & Kyoto Adventure",
+            destination: "Tokyo & Kyoto, Japan",
+            startDate: "2027-05-12",
+            dateRangeLabel: "May 12 – May 16, 2027",
+            shareCode: "tokyo-kyoto-84f2",
+            collaborators: [
+              { id: "c1", name: "Alex Chen", initials: "AC", role: "Organizer", color: "bg-brand-600" },
+              { id: "c2", name: "Maya Patel", initials: "MP", role: "Editor", color: "bg-emerald-600" },
+              { id: "c3", name: "Liam Brooks", initials: "LB", role: "Editor", color: "bg-amber-500" }
+            ],
+            days: [
+              {
+                dayNumber: 1,
+                dateLabel: "May 12",
+                fullDate: "Wednesday, May 12, 2027",
+                summary: "Arrival & Shinjuku Evening",
+                city: "Tokyo",
+                items: [
+                  {
+                    id: "item-101",
+                    type: "flight",
+                    title: "Qantas QF25 — SYD → HND",
+                    airline: "Qantas Airways",
+                    flightNumber: "QF25",
+                    time: "09:15 AM",
+                    endTime: "06:00 PM",
+                    confirmation: "QF9X2M",
+                    provider: "Google Flights",
+                    location: "Haneda Terminal 3",
+                    notes: "Pick up Suica card and pocket Wi-Fi at the arrivals hall.",
+                    votes: 3,
+                    votedByMe: true,
+                    comments: [{ author: "Maya Patel", text: "Let's meet by the arrivals coffee bar!" }]
+                  },
+                  {
+                    id: "item-102",
+                    type: "accommodation",
+                    title: "Hotel Groove Shinjuku",
+                    checkInOut: "Check-in 3:00 PM · 3 Nights",
+                    location: "1-29-1 Kabukicho, Shinjuku, Tokyo",
+                    confirmation: "BK-8841209",
+                    provider: "Booking.com",
+                    time: "07:00 PM",
+                    notes: "Requested high-floor twin rooms overlooking Tokyo.",
+                    votes: 3,
+                    votedByMe: true,
+                    comments: []
+                  },
+                  {
+                    id: "item-103",
+                    type: "activity",
+                    title: "Omoide Yokocho Alley Dinner",
+                    location: "Shinjuku West Exit, Tokyo",
+                    time: "08:30 PM",
+                    provider: "Walk-in",
+                    notes: "Cozy lantern-lit alley famous for charcoal yakitori and ramen.",
+                    votes: 2,
+                    votedByMe: false,
+                    comments: [{ author: "Liam Brooks", text: "Can't wait for this spot!" }]
+                  }
+                ]
+              },
+              {
+                dayNumber: 2,
+                dateLabel: "May 13",
+                fullDate: "Thursday, May 13, 2027",
+                summary: "Asakusa Temples & Shibuya Sky",
+                city: "Tokyo",
+                items: [
+                  {
+                    id: "item-201",
+                    type: "activity",
+                    title: "Senso-ji Temple & Nakamise Street",
+                    location: "Asakusa, Taito City",
+                    time: "09:00 AM",
+                    provider: "Self-Guided",
+                    notes: "Arrive early to beat the tour buses and try fresh melonpan.",
+                    votes: 2,
+                    votedByMe: true,
+                    comments: []
+                  },
+                  {
+                    id: "item-202",
+                    type: "activity",
+                    title: "teamLab Planets TOKYO",
+                    location: "Toyosu, Koto City",
+                    time: "02:00 PM",
+                    confirmation: "KLK-5521",
+                    provider: "Klook",
+                    notes: "Wear shorts or pants you can roll up to your knees.",
+                    votes: 3,
+                    votedByMe: true,
+                    comments: []
+                  },
+                  {
+                    id: "item-203",
+                    type: "activity",
+                    title: "Shibuya Sky Sunset Deck",
+                    location: "Shibuya Scramble Square",
+                    time: "05:45 PM",
+                    confirmation: "SHB-904",
+                    provider: "Official Site",
+                    notes: "Golden hour slot booked right before sunset.",
+                    votes: 3,
+                    votedByMe: false,
+                    comments: []
+                  }
+                ]
+              },
+              {
+                dayNumber: 3,
+                dateLabel: "May 14",
+                fullDate: "Friday, May 14, 2027",
+                summary: "Bullet Train to Kyoto & Gion",
+                city: "Kyoto",
+                items: [
+                  {
+                    id: "item-301",
+                    type: "car",
+                    title: "Toyota Rent-a-Car — Kyoto Station",
+                    vehicle: "Toyota Prius Hybrid",
+                    location: "Kyoto Station Hachijo Exit",
+                    confirmation: "TYT-44910",
+                    provider: "Expedia",
+                    time: "01:30 PM",
+                    notes: "International Driving Permit required for primary driver.",
+                    votes: 2,
+                    votedByMe: false,
+                    comments: []
+                  },
+                  {
+                    id: "item-302",
+                    type: "accommodation",
+                    title: "Machiya Residence Inn Gion",
+                    checkInOut: "Check-in 3:00 PM · 2 Nights",
+                    location: "Higashiyama Ward, Kyoto",
+                    confirmation: "AIR-99201X",
+                    provider: "Airbnb",
+                    time: "03:00 PM",
+                    notes: "Restored wooden townhouse with private cedar soaking bath.",
+                    votes: 3,
+                    votedByMe: true,
+                    comments: []
+                  }
+                ]
+              },
+              {
+                dayNumber: 4,
+                dateLabel: "May 15",
+                fullDate: "Saturday, May 15, 2027",
+                summary: "Arashiyama & Fushimi Inari",
+                city: "Kyoto",
+                items: [
+                  {
+                    id: "item-401",
+                    type: "activity",
+                    title: "Fushimi Inari Taisha Sunrise Hike",
+                    location: "Fushimi Ward, Kyoto",
+                    time: "07:30 AM",
+                    provider: "Self-Guided",
+                    notes: "Walk through thousands of vermilion torii gates in soft morning light.",
+                    votes: 3,
+                    votedByMe: true,
+                    comments: []
+                  },
+                  {
+                    id: "item-402",
+                    type: "activity",
+                    title: "Nishiki Market Street Food Tour",
+                    location: "Nakagyo Ward, Kyoto",
+                    time: "12:00 PM",
+                    confirmation: "GYG-3318",
+                    provider: "GetYourGuide",
+                    notes: "Guided tasting of matcha sweets, yuba, and local pickles.",
+                    votes: 2,
+                    votedByMe: false,
+                    comments: []
+                  }
+                ]
+              },
+              {
+                dayNumber: 5,
+                dateLabel: "May 16",
+                fullDate: "Sunday, May 16, 2027",
+                summary: "Final Morning & Departure",
+                city: "Kyoto",
+                items: [
+                  {
+                    id: "item-501",
+                    type: "activity",
+                    title: "Kiyomizu-dera Morning Stroll",
+                    location: "Higashiyama, Kyoto",
+                    time: "08:30 AM",
+                    provider: "Walk-in",
+                    notes: "Quiet panoramic views over Kyoto before heading to the station.",
+                    votes: 1,
+                    votedByMe: false,
+                    comments: []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return getDefaultState();
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    function resetDemoData() {
+      appState = getDefaultState();
+      persistState();
+      closeTripDropdown();
+      renderAll();
+      showToast("Demo trip data restored", "info");
+    }
+
+    // ---------- HELPERS ----------
+    function getActiveTrip() {
+      return appState.trips.find(t => t.id === appState.activeTripId) || appState.trips[0];
+    }
+
+    function getActiveDay() {
+      const trip = getActiveTrip();
+      if (appState.activeDayIndex === -1) return trip.days[0];
+      return trip.days[appState.activeDayIndex] || trip.days[0];
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const icon = type === "success"
+        ? "fa-circle-check text-emerald-400"
+        : type === "error"
+          ? "fa-circle-exclamation text-rose-400"
+          : "fa-circle-info text-brand-400";
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-elevated text-sm font-medium bg-slate-900 text-white animate-fade-up`;
+      toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transition = "opacity 0.25s ease";
+        setTimeout(() => toast.remove(), 250);
+      }, 2600);
+    }
+
+    function getCategoryMeta(type) {
+      switch (type) {
+        case "flight":
+          return {
+            label: "Flight",
+            icon: "fa-plane-departure",
+            iconBg: "bg-sky-100 text-sky-600",
+            badgeClass: "bg-sky-50 text-sky-700 border-sky-200/80",
+            dotClass: "bg-sky-500"
+          };
+        case "accommodation":
+          return {
+            label: "Stay",
+            icon: "fa-bed",
+            iconBg: "bg-emerald-100 text-emerald-600",
+            badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+            dotClass: "bg-emerald-500"
+          };
+        case "car":
+          return {
+            label: "Car Rental",
+            icon: "fa-car",
+            iconBg: "bg-amber-100 text-amber-600",
+            badgeClass: "bg-amber-50 text-amber-700 border-amber-200/80",
+            dotClass: "bg-amber-500"
+          };
+        default:
+          return {
+            label: "Activity",
+            icon: "fa-ticket",
+            iconBg: "bg-rose-100 text-rose-600",
+            badgeClass: "bg-rose-50 text-rose-700 border-rose-200/80",
+            dotClass: "bg-rose-500"
+          };
+      }
+    }
+
+    // ---------- RENDERING ----------
+    function renderAll() {
+      renderHeader();
+      renderDayPills();
+      renderSummaryAndFilters();
+      renderTimeline();
+      updateAiContextLabel();
+    }
+
+    function renderHeader() {
+      const trip = getActiveTrip();
+      document.getElementById("header-trip-name").textContent = trip.name;
+      document.getElementById("header-trip-dates").innerHTML = `<i class="fa-regular fa-calendar text-brand-500"></i> ${escapeHtml(trip.dateRangeLabel)}`;
+      document.getElementById("header-trip-destination").textContent = trip.destination;
+
+      const avatarsEl = document.getElementById("header-avatars");
+      avatarsEl.innerHTML = trip.collaborators.slice(0, 4).map(c => `
+        <div title="${escapeHtml(c.name)} (${escapeHtml(c.role)})" class="inline-flex items-center justify-center w-8 h-8 rounded-full ${c.color} text-white text-xs font-bold ring-2 ring-white shadow-sm">
+          ${escapeHtml(c.initials)}
+        </div>
+      `).join("");
+
+      // Populate dropdown trip list
+      const listEl = document.getElementById("trip-dropdown-list");
+      listEl.innerHTML = appState.trips.map(t => {
+        const isActive = t.id === appState.activeTripId;
+        return `
+          <button onclick="switchTrip('${t.id}')" class="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 transition ${isActive ? 'bg-brand-50 text-brand-900' : 'hover:bg-slate-50 text-slate-700'}">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold truncate">${escapeHtml(t.name)}</div>
+              <div class="text-[11px] text-slate-500 truncate">${escapeHtml(t.dateRangeLabel)}</div>
+            </div>
+            ${isActive ? '<i class="fa-solid fa-check text-brand-600 text-xs shrink-0"></i>' : ''}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderDayPills() {
+      const trip = getActiveTrip();
+      const bar = document.getElementById("day-pills-bar");
+
+      const allDaysActive = appState.activeDayIndex === -1;
+      const totalItems = trip.days.reduce((s, d) => s + d.items.length, 0);
+
+      let html = `
+        <button onclick="selectDay(-1)" class="shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold transition border ${
+          allDaysActive
+            ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+        }">
+          <span>All Days</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${allDaysActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}">${totalItems}</span>
+        </button>
+      `;
+
+      html += trip.days.map((day, idx) => {
+        const isActive = idx === appState.activeDayIndex;
+        return `
+          <button onclick="selectDay(${idx})" class="shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold transition border ${
+            isActive
+              ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+          }">
+            <span>Day ${day.dayNumber}</span>
+            <span class="opacity-60 font-normal hidden sm:inline">· ${escapeHtml(day.dateLabel)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}">${day.items.length}</span>
+          </button>
+        `;
+      }).join("");
+
+      bar.innerHTML = html;
+    }
+
+    function renderSummaryAndFilters() {
+      const trip = getActiveTrip();
+      const isAllDays = appState.activeDayIndex === -1;
+
+      if (isAllDays) {
+        const totalItems = trip.days.reduce((s, d) => s + d.items.length, 0);
+        document.getElementById("summary-badge").textContent = "Overview";
+        document.getElementById("summary-date").textContent = trip.dateRangeLabel;
+        document.getElementById("summary-title").textContent = `${trip.name} — All Days`;
+        document.getElementById("summary-city").textContent = trip.destination;
+        document.getElementById("summary-count").textContent = `${totalItems} total bookings across ${trip.days.length} days`;
+      } else {
+        const day = getActiveDay();
+        document.getElementById("summary-badge").textContent = `Day ${day.dayNumber}`;
+        document.getElementById("summary-date").textContent = day.fullDate;
+        document.getElementById("summary-title").textContent = day.summary;
+        document.getElementById("summary-city").textContent = day.city || trip.destination;
+        document.getElementById("summary-count").textContent = `${day.items.length} ${day.items.length === 1 ? 'booking' : 'bookings'} scheduled`;
+      }
+
+      const filters = [
+        { key: "all", label: "All" },
+        { key: "flight", label: "Flights" },
+        { key: "accommodation", label: "Stays" },
+        { key: "car", label: "Cars" },
+        { key: "activity", label: "Activities" }
+      ];
+
+      document.getElementById("filter-pills").innerHTML = filters.map(f => {
+        const active = appState.activeFilter === f.key;
+        return `
+          <button onclick="setFilter('${f.key}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition border ${
+            active
+              ? 'bg-brand-50 text-brand-700 border-brand-200'
+              : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700'
+          }">${f.label}</button>
+        `;
+      }).join("");
+    }
+
+    function renderTimeline() {
+      const trip = getActiveTrip();
+      const wrapper = document.getElementById("timeline-wrapper");
+      const filter = appState.activeFilter;
+
+      const daysToRender = appState.activeDayIndex === -1
+        ? trip.days.map((day, idx) => ({ day, idx }))
+        : [{ day: trip.days[appState.activeDayIndex], idx: appState.activeDayIndex }];
+
+      let html = "";
+
+      daysToRender.forEach(({ day, idx: dayIdx }) => {
+        const filteredItems = filter === "all"
+          ? day.items
+          : day.items.filter(item => item.type === filter);
+
+        if (appState.activeDayIndex === -1) {
+          html += `
+            <div class="space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                <div class="flex items-center gap-2.5">
+                  <button onclick="selectDay(${dayIdx})" class="text-sm font-bold text-brand-600 hover:text-brand-700">Day ${day.dayNumber}</button>
+                  <span class="text-xs font-medium text-slate-400">·</span>
+                  <span class="text-sm font-semibold text-slate-800">${escapeHtml(day.summary)}</span>
+                  <span class="text-xs text-slate-500 hidden sm:inline">(${escapeHtml(day.dateLabel)})</span>
+                </div>
+                <button onclick="openBookingModal(null, ${dayIdx})" class="text-xs font-semibold text-brand-600 hover:text-brand-700">
+                  <i class="fa-solid fa-plus text-[10px] mr-1"></i>Add
+                </button>
+              </div>
+              ${renderDayItemsList(filteredItems, dayIdx, day.dayNumber)}
+            </div>
+          `;
+        } else {
+          html += renderDayItemsList(filteredItems, dayIdx, day.dayNumber);
+        }
+      });
+
+      wrapper.innerHTML = html;
+    }
+
+    function renderDayItemsList(items, dayIdx, dayNumber) {
+      if (items.length === 0) {
+        return `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <i class="fa-regular fa-calendar-plus text-xl"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-800">Nothing scheduled${appState.activeFilter !== 'all' ? ' for this filter' : ''}</h3>
+            <p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto">Add a flight, stay, car rental, or ask the AI Assistant to find ideas for Day ${dayNumber}.</p>
+            <div class="mt-5 flex items-center justify-center gap-2.5 flex-wrap">
+              <button onclick="openBookingModal(null, ${dayIdx})" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl transition shadow-sm">
+                <i class="fa-solid fa-plus mr-1"></i> Add Booking
+              </button>
+              <button onclick="toggleAiDrawer(true)" class="px-4 py-2 text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 rounded-xl transition">
+                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Ask AI Assistant
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="relative space-y-4">
+          ${items.map((item, idx) => {
+            const meta = getCategoryMeta(item.type);
+            const isFirst = idx === 0;
+            const isLast = idx === items.length - 1;
+
+            const commentsHtml = (item.comments && item.comments.length > 0) ? `
+              <div class="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
+                ${item.comments.map(c => `
+                  <div class="text-xs flex items-start gap-2 bg-slate-50 px-3 py-2 rounded-xl">
+                    <span class="font-semibold text-slate-800 shrink-0">${escapeHtml(c.author)}:</span>
+                    <span class="text-slate-600">${escapeHtml(c.text)}</span>
+                  </div>
+                `).join("")}
+              </div>
+            ` : "";
+
+            return `
+              <div class="flex gap-3 sm:gap-5 group animate-fade-up">
+                <!-- Left Time Column + Vertical Connecting Line -->
+                <div class="w-16 sm:w-20 shrink-0 flex flex-col items-end pt-4 relative">
+                  <span class="text-xs font-bold text-slate-700 text-right leading-tight">${escapeHtml(item.time || 'Anytime')}</span>
+                  ${item.endTime ? `<span class="text-[10px] font-medium text-slate-400 mt-0.5">${escapeHtml(item.endTime)}</span>` : ''}
+                  <!-- Dot on connecting line -->
+                  <span class="hidden sm:block absolute -right-[25px] top-[20px] w-2.5 h-2.5 rounded-full ${meta.dotClass} ring-4 ring-[#F8FAFC] z-10"></span>
+                  ${!isLast ? `<span class="hidden sm:block absolute -right-[21px] top-[28px] bottom-[-24px] w-0.5 bg-slate-200/80"></span>` : ''}
+                </div>
+
+                <!-- Elevated Sleek Card -->
+                <article class="flex-1 min-w-0 sm:ml-4 bg-white rounded-2xl border border-slate-200/90 shadow-soft hover:shadow-elevated hover:border-slate-300/90 transition-all duration-200 p-4 sm:p-5">
+                  <div class="flex items-start gap-3.5">
+                    <!-- Distinct Color-Coded Icon Badge -->
+                    <div class="w-10 h-10 rounded-xl ${meta.iconBg} flex items-center justify-center shrink-0 mt-0.5">
+                      <i class="fa-solid ${meta.icon} text-sm"></i>
+                    </div>
+
+                    <div class="flex-1 min-w-0">
+                      <!-- Title & Category Pill -->
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug">${escapeHtml(item.title)}</h3>
+                          <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${meta.badgeClass}">${meta.label}</span>
+                            ${item.provider ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600"><i class="fa-solid fa-tag text-[9px] text-slate-400"></i>${escapeHtml(item.provider)}</span>` : ''}
+                            ${item.confirmation ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-slate-100 text-slate-700">#${escapeHtml(item.confirmation)}</span>` : ''}
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Location / Sub-details -->
+                      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 mt-2.5">
+                        ${item.location ? `<span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-location-dot text-slate-400"></i> ${escapeHtml(item.location)}</span>` : ''}
+                        ${item.checkInOut ? `<span class="inline-flex items-center gap-1.5"><i class="fa-regular fa-clock text-slate-400"></i> ${escapeHtml(item.checkInOut)}</span>` : ''}
+                        ${item.vehicle ? `<span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-car-side text-slate-400"></i> ${escapeHtml(item.vehicle)}</span>` : ''}
+                      </div>
+
+                      ${item.notes ? `<p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">${escapeHtml(item.notes)}</p>` : ''}
+
+                      <!-- Inline Comments -->
+                      ${commentsHtml}
+
+                      <!-- Friendly Action Bar -->
+                      <div class="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-1.5">
+                          <button onclick="toggleVote(${dayIdx}, '${item.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
+                            item.votedByMe
+                              ? 'bg-rose-50 text-rose-600 border-rose-200'
+                              : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700'
+                          }">
+                            <i class="fa-${item.votedByMe ? 'solid' : 'regular'} fa-heart"></i>
+                            <span>${item.votes || 0}</span>
+                          </button>
+                          <button onclick="toggleCommentBox('${item.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition">
+                            <i class="fa-regular fa-comment"></i>
+                            <span>${item.comments?.length || 0}</span>
+                          </button>
+                        </div>
+
+                        <div class="flex items-center gap-0.5">
+                          <button onclick="moveItem(${dayIdx}, '${item.id}', -1)" ${isFirst ? 'disabled' : ''} class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 transition flex items-center justify-center" title="Move up">
+                            <i class="fa-solid fa-arrow-up text-[11px]"></i>
+                          </button>
+                          <button onclick="moveItem(${dayIdx}, '${item.id}', 1)" ${isLast ? 'disabled' : ''} class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 transition flex items-center justify-center" title="Move down">
+                            <i class="fa-solid fa-arrow-down text-[11px]"></i>
+                          </button>
+                          <button onclick="openBookingModal('${item.id}', ${dayIdx})" class="w-7 h-7 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition flex items-center justify-center" title="Edit">
+                            <i class="fa-regular fa-pen-to-square text-xs"></i>
+                          </button>
+                          <button onclick="deleteItem(${dayIdx}, '${item.id}')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition flex items-center justify-center" title="Delete">
+                            <i class="fa-regular fa-trash-can text-xs"></i>
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- Expandable Inline Comment Input -->
+                      <form id="comment-form-${item.id}" onsubmit="submitComment(event, ${dayIdx}, '${item.id}')" class="hidden mt-2.5 flex gap-2 animate-fade-up">
+                        <input type="text" id="comment-input-${item.id}" placeholder="Write a note for your group..." class="flex-1 text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        <button type="submit" class="px-3.5 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl hover:bg-slate-800 transition">Post</button>
+                      </form>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    // ---------- NAVIGATION & INTERACTIONS ----------
+    function selectDay(index) {
+      appState.activeDayIndex = index;
+      persistState();
+      renderAll();
+    }
+
+    function setFilter(filterKey) {
+      appState.activeFilter = filterKey;
+      persistState();
+      renderSummaryAndFilters();
+      renderTimeline();
+    }
+
+    function toggleTripDropdown() {
+      const menu = document.getElementById("trip-dropdown-menu");
+      menu.classList.toggle("hidden");
+    }
+
+    function closeTripDropdown() {
+      document.getElementById("trip-dropdown-menu").classList.add("hidden");
+    }
+
+    // Close dropdown when clicking outside
+    window.addEventListener("click", (e) => {
+      const btn = document.getElementById("trip-dropdown-btn");
+      const menu = document.getElementById("trip-dropdown-menu");
+      if (!btn.contains(e.target) && !menu.contains(e.target)) {
+        menu.classList.add("hidden");
+      }
+    });
+
+    function switchTrip(tripId) {
+      appState.activeTripId = tripId;
+      appState.activeDayIndex = 0;
+      appState.activeFilter = "all";
+      persistState();
+      closeTripDropdown();
+      renderAll();
+      showToast("Switched trip workspace", "info");
+    }
+
+    function moveItem(dayIdx, itemId, direction) {
+      const day = getActiveTrip().days[dayIdx];
+      const idx = day.items.findIndex(i => i.id === itemId);
+      if (idx === -1) return;
+      const newIdx = idx + direction;
+      if (newIdx < 0 || newIdx >= day.items.length) return;
+      [day.items[idx], day.items[newIdx]] = [day.items[newIdx], day.items[idx]];
+      persistState();
+      renderTimeline();
+    }
+
+    function deleteItem(dayIdx, itemId) {
+      const day = getActiveTrip().days[dayIdx];
+      day.items = day.items.filter(i => i.id !== itemId);
+      persistState();
+      renderAll();
+      showToast("Removed from itinerary", "info");
+    }
+
+    function toggleVote(dayIdx, itemId) {
+      const day = getActiveTrip().days[dayIdx];
+      const item = day.items.find(i => i.id === itemId);
+      if (!item) return;
+      item.votedByMe = !item.votedByMe;
+      item.votes = (item.votes || 0) + (item.votedByMe ? 1 : -1);
+      persistState();
+      renderTimeline();
+    }
+
+    function toggleCommentBox(itemId) {
+      const form = document.getElementById(`comment-form-${itemId}`);
+      if (!form) return;
+      form.classList.toggle("hidden");
+      if (!form.classList.contains("hidden")) {
+        document.getElementById(`comment-input-${itemId}`).focus();
+      }
+    }
+
+    function submitComment(e, dayIdx, itemId) {
+      e.preventDefault();
+      const input = document.getElementById(`comment-input-${itemId}`);
+      const text = input.value.trim();
+      if (!text) return;
+      const item = getActiveTrip().days[dayIdx].items.find(i => i.id === itemId);
+      if (!item) return;
+      if (!item.comments) item.comments = [];
+      item.comments.push({ author: "Alex Chen", text });
+      persistState();
+      renderTimeline();
+      showToast("Comment posted");
+    }
+
+    // ---------- ADD / EDIT BOOKING MODAL ----------
+    function openBookingModal(editItemId = null, targetDayIdx = null) {
+      const trip = getActiveTrip();
+      const dayIdx = targetDayIdx !== null ? targetDayIdx : (appState.activeDayIndex === -1 ? 0 : appState.activeDayIndex);
+      const day = trip.days[dayIdx];
+
+      // Populate day select dropdown
+      const daySelect = document.getElementById("booking-day-select");
+      daySelect.innerHTML = trip.days.map((d, i) => `
+        <option value="${i}" ${i === dayIdx ? 'selected' : ''}>Day ${d.dayNumber} · ${escapeHtml(d.dateLabel)} — ${escapeHtml(d.summary)}</option>
+      `).join("");
+
+      document.getElementById("edit-day-index").value = dayIdx;
+      document.getElementById("booking-modal-subtitle").textContent = `Day ${day.dayNumber} · ${day.dateLabel}`;
+      document.getElementById("paste-helper-box").classList.add("hidden");
+      document.getElementById("paste-chevron").classList.remove("rotate-180");
+
+      if (editItemId) {
+        const item = day.items.find(i => i.id === editItemId);
+        if (!item) return;
+        document.getElementById("booking-modal-title").textContent = "Edit Booking";
+        document.getElementById("edit-item-id").value = item.id;
+        selectBookingType(item.type, item);
+      } else {
+        document.getElementById("booking-modal-title").textContent = "Add to Itinerary";
+        document.getElementById("edit-item-id").value = "";
+        selectBookingType("activity", null);
+      }
+
+      const modal = document.getElementById("booking-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeBookingModal() {
+      const modal = document.getElementById("booking-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function selectBookingType(type, existingItem = null) {
+      document.getElementById("booking-type-input").value = type;
+
+      document.querySelectorAll(".type-card").forEach(btn => {
+        const selected = btn.dataset.type === type;
+        btn.className = `type-card flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 transition ${
+          selected
+            ? "border-brand-600 bg-brand-50/70 text-brand-900 shadow-sm"
+            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+        }`;
+      });
+
+      const val = (k) => existingItem && existingItem[k] ? escapeHtml(existingItem[k]) : "";
+      const c = document.getElementById("booking-fields-container");
+
+      if (type === "flight") {
+        c.innerHTML = `
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Route / Flight Title *</label>
+            <input name="title" required value="${val('title')}" placeholder="e.g. ANA NH880 — SYD → HND" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Departure Time</label>
+              <input name="time" value="${val('time')}" placeholder="09:15 AM" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Confirmation #</label>
+              <input name="confirmation" value="${val('confirmation')}" placeholder="QF9X2M" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Provider / Airline</label>
+              <input name="provider" value="${val('provider')}" placeholder="Google Flights / Qantas" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Airport / Terminal</label>
+              <input name="location" value="${val('location')}" placeholder="Haneda Terminal 3" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Notes</label>
+            <textarea name="notes" rows="2" placeholder="Seat numbers, baggage allowance, transfer tips..." class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500">${val('notes')}</textarea>
+          </div>
+        `;
+      } else if (type === "accommodation") {
+        c.innerHTML = `
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Hotel / Stay Name *</label>
+            <input name="title" required value="${val('title')}" placeholder="e.g. Hotel Groove Shinjuku" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Check-in Time</label>
+              <input name="time" value="${val('time')}" placeholder="03:00 PM" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Confirmation #</label>
+              <input name="confirmation" value="${val('confirmation')}" placeholder="BK-88412" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Provider</label>
+              <input name="provider" value="${val('provider')}" placeholder="Airbnb / Booking.com" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Stay Duration</label>
+              <input name="checkInOut" value="${val('checkInOut')}" placeholder="3 Nights" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Address / Neighborhood</label>
+            <input name="location" value="${val('location')}" placeholder="Street address or neighborhood" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Notes</label>
+            <textarea name="notes" rows="2" placeholder="Door codes, breakfast info, early check-in..." class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500">${val('notes')}</textarea>
+          </div>
+        `;
+      } else if (type === "car") {
+        c.innerHTML = `
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Rental Company *</label>
+            <input name="title" required value="${val('title')}" placeholder="e.g. Toyota Rent-a-Car / Hertz" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Pickup Time</label>
+              <input name="time" value="${val('time')}" placeholder="01:30 PM" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Confirmation #</label>
+              <input name="confirmation" value="${val('confirmation')}" placeholder="TYT-44910" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Vehicle</label>
+              <input name="vehicle" value="${val('vehicle')}" placeholder="Compact SUV / Hybrid" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Provider</label>
+              <input name="provider" value="${val('provider')}" placeholder="Expedia / Direct" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Pickup Location</label>
+            <input name="location" value="${val('location')}" placeholder="Airport or city branch" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Notes</label>
+            <textarea name="notes" rows="2" placeholder="Insurance, fuel policy, IDP required..." class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500">${val('notes')}</textarea>
+          </div>
+        `;
+      } else {
+        c.innerHTML = `
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Activity or Event Name *</label>
+            <input name="title" required value="${val('title')}" placeholder="e.g. Sunset Dinner or Local Market" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Time</label>
+              <input name="time" value="${val('time')}" placeholder="06:30 PM" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Provider / Source</label>
+              <input name="provider" value="${val('provider')}" placeholder="Klook / Walk-in" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Location</label>
+            <input name="location" value="${val('location')}" placeholder="Venue or neighborhood" class="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Notes</label>
+            <textarea name="notes" rows="2" placeholder="Tickets, dress code, tips..." class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500">${val('notes')}</textarea>
+          </div>
+        `;
+      }
+    }
+
+    function togglePasteHelper() {
+      const box = document.getElementById("paste-helper-box");
+      const chevron = document.getElementById("paste-chevron");
+      box.classList.toggle("hidden");
+      chevron.classList.toggle("rotate-180");
+    }
+
+    function loadSamplePaste() {
+      document.getElementById("paste-raw-text").value =
+        "Confirmation #JAL-7721 — Japan Airlines JL51 HND → SYD departing 10:15 PM from Haneda Terminal 3. Booked via Expedia.";
+    }
+
+    function autoFillFromPaste() {
+      const raw = document.getElementById("paste-raw-text").value.trim();
+      if (!raw) return;
+      const confMatch = raw.match(/#?([A-Z]{2,4}-?\d{3,6})/i);
+      const timeMatch = raw.match(/(\d{1,2}:\d{2}\s?(?:AM|PM))/i);
+      const lower = raw.toLowerCase();
+
+      let detectedType = document.getElementById("booking-type-input").value;
+      if (lower.includes("flight") || lower.includes("airline") || lower.includes("terminal") || lower.includes("→")) {
+        detectedType = "flight";
+      } else if (lower.includes("hotel") || lower.includes("airbnb") || lower.includes("check-in")) {
+        detectedType = "accommodation";
+      } else if (lower.includes("rental") || lower.includes("hertz") || lower.includes("toyota")) {
+        detectedType = "car";
+      }
+
+      selectBookingType(detectedType, {
+        title: raw.split(".")[0].slice(0, 56),
+        time: timeMatch ? timeMatch[1].toUpperCase() : "10:00 AM",
+        confirmation: confMatch ? confMatch[1].toUpperCase() : "",
+        provider: lower.includes("expedia") ? "Expedia" : lower.includes("airbnb") ? "Airbnb" : lower.includes("booking") ? "Booking.com" : "Email Import",
+        notes: raw
+      });
+      showToast("Auto-filled from pasted confirmation!");
+    }
+
+    function saveBooking(e) {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const type = document.getElementById("booking-type-input").value;
+      const editId = document.getElementById("edit-item-id").value;
+      const originalDayIdx = parseInt(document.getElementById("edit-day-index").value, 10);
+      const targetDayIdx = parseInt(document.getElementById("booking-day-select").value, 10);
+
+      const itemData = { type };
+      for (const [k, v] of formData.entries()) {
+        itemData[k] = v.trim();
+      }
+
+      const trip = getActiveTrip();
+      if (editId) {
+        const oldDay = trip.days[originalDayIdx];
+        const idx = oldDay.items.findIndex(i => i.id === editId);
+        if (idx !== -1) {
+          const updated = { ...oldDay.items[idx], ...itemData };
+          if (targetDayIdx !== originalDayIdx) {
+            oldDay.items.splice(idx, 1);
+            trip.days[targetDayIdx].items.push(updated);
+          } else {
+            oldDay.items[idx] = updated;
+          }
+          showToast("Booking updated");
+        }
+      } else {
+        trip.days[targetDayIdx].items.push({
+          id: "item-" + Date.now(),
+          ...itemData,
+          votes: 1,
+          votedByMe: true,
+          comments: []
+        });
+        showToast(`Added to Day ${trip.days[targetDayIdx].dayNumber}`);
+      }
+
+      persistState();
+      closeBookingModal();
+      renderAll();
+    }
+
+    // ---------- INVITE MODAL ----------
+    function openInviteModal() {
+      const trip = getActiveTrip();
+      document.getElementById("share-link-input").value = `https://tripsync.app/join/${trip.shareCode}`;
+      renderInviteList();
+      const modal = document.getElementById("invite-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeInviteModal() {
+      const modal = document.getElementById("invite-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function renderInviteList() {
+      const trip = getActiveTrip();
+      document.getElementById("invite-collab-list").innerHTML = trip.collaborators.map(c => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full ${c.color} text-white text-xs font-bold flex items-center justify-center">${escapeHtml(c.initials)}</div>
+            <div>
+              <div class="text-sm font-semibold text-slate-800">${escapeHtml(c.name)}</div>
+              <div class="text-[11px] text-slate-500">${escapeHtml(c.role)}</div>
+            </div>
+          </div>
+          <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Joined</span>
+        </div>
+      `).join("");
+    }
+
+    function addCollaborator(e) {
+      e.preventDefault();
+      const input = document.getElementById("new-collab-name");
+      const name = input.value.trim();
+      if (!name) return;
+      const trip = getActiveTrip();
+      const initials = name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase() || "U";
+      const color = avatarColors[trip.collaborators.length % avatarColors.length];
+      trip.collaborators.push({ id: "c-" + Date.now(), name, initials, role: "Editor", color });
+      input.value = "";
+      persistState();
+      renderInviteList();
+      renderHeader();
+      showToast(`Invite sent to ${name}!`);
+    }
+
+    function copyShareLink() {
+      const input = document.getElementById("share-link-input");
+      input.select();
+      input.setSelectionRange(0, 99999);
+      document.execCommand("copy");
+      showToast("Share link copied to clipboard!");
+    }
+
+    // ---------- CREATE NEW TRIP MODAL ----------
+    function openNewTripModal() {
+      closeTripDropdown();
+      const modal = document.getElementById("new-trip-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeNewTripModal() {
+      const modal = document.getElementById("new-trip-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function createNewTrip(e) {
+      e.preventDefault();
+      const name = document.getElementById("new-trip-name").value.trim();
+      const dest = document.getElementById("new-trip-dest").value.trim();
+      const startStr = document.getElementById("new-trip-start").value;
+      const numDays = Math.max(1, Math.min(14, parseInt(document.getElementById("new-trip-days").value, 10) || 4));
+
+      const startDate = new Date(startStr + "T12:00:00");
+      const cityShort = dest.split(",")[0].trim();
+      const days = [];
+      for (let i = 0; i < numDays; i++) {
+        const d = new Date(startDate);
+        d.setDate(startDate.getDate() + i);
+        days.push({
+          dayNumber: i + 1,
+          dateLabel: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+          fullDate: d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }),
+          summary: i === 0 ? `Arrival in ${cityShort}` : `Explore ${cityShort}`,
+          city: cityShort,
+          items: []
+        });
+      }
+
+      const endDate = new Date(startDate);
+      endDate.setDate(startDate.getDate() + numDays - 1);
+      const dateRangeLabel = `${startDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+
+      const newTrip = {
+        id: "trip-" + Date.now(),
+        name,
+        destination: dest,
+        startDate: startStr,
+        dateRangeLabel,
+        shareCode: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 12) + "-" + Math.floor(100 + Math.random() * 899),
+        collaborators: [
+          { id: "c1", name: "Alex Chen", initials: "AC", role: "Organizer", color: "bg-brand-600" }
+        ],
+        days
+      };
+
+      appState.trips.push(newTrip);
+      appState.activeTripId = newTrip.id;
+      appState.activeDayIndex = 0;
+      appState.activeFilter = "all";
+      persistState();
+      e.target.reset();
+      closeNewTripModal();
+      renderAll();
+      showToast(`Created "${name}"!`);
+    }
+
+    // ---------- SLIDE-OVER AI EVENT ASSISTANT ----------
+    function toggleAiDrawer(open) {
+      const drawer = document.getElementById("ai-drawer");
+      const backdrop = document.getElementById("ai-drawer-backdrop");
+      if (open) {
+        updateAiContextLabel();
+        backdrop.classList.remove("hidden");
+        drawer.classList.remove("hidden");
+        drawer.classList.add("flex");
+      } else {
+        backdrop.classList.add("hidden");
+        drawer.classList.add("hidden");
+        drawer.classList.remove("flex");
+      }
+    }
+
+    function updateAiContextLabel() {
+      const day = getActiveDay();
+      const city = day.city || getActiveTrip().destination;
+      document.getElementById("ai-context-label").textContent = `Finding ideas for Day ${day.dayNumber} · ${city}`;
+    }
+
+    function handleAiFormSubmit(e) {
+      e.preventDefault();
+      const q = document.getElementById("ai-query-input").value.trim();
+      runAiEventSearch(q);
+    }
+
+    async function runAiEventSearch(query = "") {
+      const day = getActiveDay();
+      const trip = getActiveTrip();
+      const city = day.city || trip.destination;
+      const resultsEl = document.getElementById("ai-results-container");
+
+      resultsEl.innerHTML = `
+        <div class="space-y-3 py-1">
+          <div class="flex items-center gap-2 text-xs font-semibold text-brand-700 mb-2">
+            <i class="fa-solid fa-circle-notch fa-spin"></i>
+            <span>Curating ideas for ${escapeHtml(city)} (Day ${day.dayNumber})...</span>
+          </div>
+          ${[1, 2, 3].map(() => `
+            <div class="p-4 rounded-2xl border border-slate-100 bg-slate-50 animate-pulse space-y-2.5">
+              <div class="h-4 bg-slate-200 rounded w-3/4"></div>
+              <div class="h-3 bg-slate-200 rounded w-1/2"></div>
+              <div class="h-3 bg-slate-200 rounded w-full"></div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      const prompt = `Suggest 4 specific, memorable events or activities in ${city} (${trip.destination}) on ${day.fullDate} for: "${query || day.summary}". Include a short category tag.`;
+
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const response = await fetch(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    title: { type: "STRING" },
+                    time: { type: "STRING" },
+                    category: { type: "STRING" },
+                    location: { type: "STRING" },
+                    description: { type: "STRING" }
+                  },
+                  required: ["title", "time", "category", "location", "description"]
+                }
+              }
+            }
+          })
+        });
+
+        if (!response.ok) throw new Error("API unavailable");
+        const data = await response.json();
+        const suggestions = JSON.parse(data.candidates[0].content.parts[0].text);
+        renderAiSuggestions(suggestions);
+      } catch (err) {
+        renderAiSuggestions(getCuratedFallback(city, query));
+      }
+    }
+
+    function getCuratedFallback(city, query) {
+      const text = (city + " " + query).toLowerCase();
+      if (text.includes("kyoto")) {
+        return [
+          {
+            title: "Pontocho Alley Lantern Walk & Jazz",
+            time: "07:30 PM",
+            category: "Nightlife",
+            location: "Pontocho, Nakagyo Ward",
+            description: "Wander the atmospheric wooden alley beside the Kamogawa River and enjoy a quiet jazz bar."
+          },
+          {
+            title: "Matcha Tea Ceremony in Higashiyama",
+            time: "11:00 AM",
+            category: "Culture",
+            location: "Near Kodai-ji Temple",
+            description: "Hands-on traditional tea whisking inside a serene historic townhouse."
+          },
+          {
+            title: "Kamo River Sunset Picnic",
+            time: "05:30 PM",
+            category: "Hidden Gem",
+            location: "Sanjo Ohashi Bridge",
+            description: "Pick up local bento boxes and relax by the stepping stones at golden hour."
+          }
+        ];
+      }
+      return [
+        {
+          title: `Golden Gai Tiny Bar Hopping`,
+          time: "08:30 PM",
+          category: "Nightlife",
+          location: "Kabukicho, Shinjuku",
+          description: "Explore six narrow alleys packed with intimate 6-seat themed bars."
+        },
+        {
+          title: `Yanaka Ginza Street Food Stroll`,
+          time: "02:30 PM",
+          category: "Food & Market",
+          location: "Yanaka, Taito City",
+          description: "Old-school neighborhood market serving handmade menchi-katsu and taiyaki."
+        },
+        {
+          title: `Nezu Museum Garden & Tea Café`,
+          time: "11:00 AM",
+          category: "Rainy Day",
+          location: "Minami-Aoyama, Tokyo",
+          description: "Stunning Kengo Kuma architecture with a tranquil bamboo garden café."
+        }
+      ];
+    }
+
+    window.__aiSuggestions = [];
+
+    function renderAiSuggestions(suggestions) {
+      window.__aiSuggestions = suggestions || [];
+      const day = getActiveDay();
+      const el = document.getElementById("ai-results-container");
+
+      if (!suggestions || suggestions.length === 0) {
+        el.innerHTML = `<p class="text-sm text-slate-500 text-center py-8">No ideas found—try another keyword!</p>`;
+        return;
+      }
+
+      el.innerHTML = suggestions.map((s, i) => `
+        <div class="p-4 rounded-2xl border border-slate-200 hover:border-brand-300 bg-white shadow-soft hover:shadow-elevated transition animate-fade-up">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-brand-50 text-brand-700">${escapeHtml(s.category || 'Idea')}</span>
+            <span class="text-xs font-semibold text-slate-500"><i class="fa-regular fa-clock text-brand-500 mr-1"></i>${escapeHtml(s.time)}</span>
+          </div>
+          <h4 class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(s.title)}</h4>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5"><i class="fa-solid fa-location-dot mr-1"></i>${escapeHtml(s.location)}</p>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">${escapeHtml(s.description)}</p>
+          <button onclick="addAiSuggestion(${i})" class="mt-3 w-full py-2 px-3 rounded-xl text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-600 hover:text-white border border-brand-200/80 transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-plus"></i> Add to Day ${day.dayNumber}
+          </button>
+        </div>
+      `).join("");
+    }
+
+    function addAiSuggestion(index) {
+      const s = window.__aiSuggestions[index];
+      if (!s) return;
+      const day = getActiveDay();
+      day.items.push({
+        id: "item-ai-" + Date.now(),
+        type: "activity",
+        title: s.title,
+        time: s.time,
+        location: s.location,
+        provider: "AI Assistant",
+        notes: s.description,
+        votes: 1,
+        votedByMe: true,
+        comments: []
+      });
+      persistState();
+      renderAll();
+      showToast(`Added "${s.title}" to Day ${day.dayNumber}`);
+    }
+
+    // ---------- INIT ----------
+    window.addEventListener("DOMContentLoaded", () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
