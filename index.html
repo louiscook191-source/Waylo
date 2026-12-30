@@ -1735,21 +1735,111 @@
   <!-- Supabase Client -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const SUPABASE_URL = 'https://txfleclkganqfcfoculp.supabase.co';
+   const SUPABASE_URL = 'https://txfleclkganqfcfoculp.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_JT2EIF8nVbSOcsNGQnnXoQ_0v-zmAqO';
 
   const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-  // Quick connection test (visible in Browser Console: F12 -> Console)
-  async function testWayloDB() {
-    const { data, error } = await db.from('trips').select('*');
-    if (error) {
-      console.error('❌ Supabase connection error:', error.message);
-    } else {
-      console.log('✅ Waylo connected to Supabase! Trips found:', data);
+  // Store the active trip ID from Supabase
+  window.activeTripId = null;
+
+  // 1. Load trips, items, and comments from Supabase
+  async function loadCloudTrip() {
+    const { data: trips, error: tripErr } = await db
+      .from('trips')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (tripErr) {
+      console.error('❌ Error loading trip:', tripErr.message);
+      return null;
     }
+    if (!trips || trips.length === 0) return null;
+
+    const trip = trips[0];
+    window.activeTripId = trip.id;
+
+    const { data: items, error: itemsErr } = await db
+      .from('itinerary_items')
+      .select('*, item_comments(*)')
+      .eq('trip_id', trip.id)
+      .order('day_number', { ascending: true })
+      .order('sort_order', { ascending: true });
+
+    if (itemsErr) {
+      console.error('❌ Error loading items:', itemsErr.message);
+      return null;
+    }
+
+    console.log('✅ Loaded cloud trip:', trip.title, '| Invite code:', trip.invite_code);
+    console.log('📋 Cloud items:', items);
+    return { trip, items };
   }
-  testWayloDB();
+
+  // 2. Helper to add a new itinerary item to Supabase
+  async function saveItemToCloud(item) {
+    if (!window.activeTripId) return;
+    const { data, error } = await db
+      .from('itinerary_items')
+      .insert([{
+        trip_id: window.activeTripId,
+        day_number: item.day_number || 1,
+        category: item.type || 'activity',
+        title: item.title,
+        time_label: item.time || null,
+        provider: item.provider || null,
+        confirmation_code: item.confirmation_code || null,
+        notes: item.notes || null,
+        votes: item.votes ?? 1
+      }])
+      .select()
+      .single();
+
+    if (error) console.error('❌ Error saving item:', error.message);
+    return data;
+  }
+
+  // 3. Helper to update vote count in Supabase
+  async function updateVotesInCloud(itemId, newVotes) {
+    const { error } = await db
+      .from('itinerary_items')
+      .update({ votes: newVotes })
+      .eq('id', itemId);
+
+    if (error) console.error('❌ Error updating votes:', error.message);
+  }
+
+  // 4. Helper to add a comment in Supabase
+  async function saveCommentToCloud(itemId, authorName, body) {
+    const { data, error } = await db
+      .from('item_comments')
+      .insert([{ item_id: itemId, author_name: authorName, body }])
+      .select()
+      .single();
+
+    if (error) console.error('❌ Error saving comment:', error.message);
+    return data;
+  }
+
+  // 5. Listen for real-time changes from friends
+  function subscribeToTripChanges() {
+    db.channel('waylo-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'itinerary_items' }, (payload) => {
+        console.log('🔄 Live item update:', payload);
+        loadCloudTrip();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'item_comments' }, (payload) => {
+        console.log('💬 Live comment update:', payload);
+        loadCloudTrip();
+      })
+      .subscribe();
+  }
+
+  // Run on page load
+  loadCloudTrip();
+  subscribeToTripChanges();
+
 </script>
 
 </body>
